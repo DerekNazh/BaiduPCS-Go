@@ -63,11 +63,19 @@ func RunQRCodeLogin() (bduss, ptoken, stoken, cookies string, err error) {
 		return "", "", "", "", err
 	}
 
+	// 先把二维码链接打出来: 浏览器打开该链接就是二维码图片, 方便远程/无图形界面时使用
+	imgURL := strings.ReplaceAll(code.ImgURL, `\/`, `/`)
+	if !strings.HasPrefix(imgURL, "http") {
+		imgURL = "https://" + strings.TrimPrefix(imgURL, "//")
+	}
+	fmt.Println("二维码链接:", imgURL)
+	fmt.Println("(在任一浏览器打开上面的链接就是二维码, 手机扫屏幕即可; 链接 5 分钟内有效)")
+
 	imgPath, err := downloadQRCodeImg(client, code.ImgURL)
 	if err != nil {
 		return "", "", "", "", err
 	}
-	fmt.Println("二维码已保存:", imgPath)
+	fmt.Println("二维码图片已保存:", imgPath)
 	openFile(imgPath)
 	fmt.Println("请使用 百度 App 或 百度网盘 App 扫码, 并在手机上点击确认登录...")
 	if code.Prompt != "" {
