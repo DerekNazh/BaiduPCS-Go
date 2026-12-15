@@ -405,6 +405,7 @@ func main() {
 		BaiduPCS-Go login -username=liuhua
 		BaiduPCS-Go login -bduss=123456789 -stoken=atahsrweoog
 		BaiduPCS-Go login -cookies="BDUSS=xxxxx; BAIDUID=yyyyyy; STOKEN=zzzzz; ...."
+		BaiduPCS-Go login -qrcode
 
 	常规登录:
 		按提示一步一步来即可.
@@ -420,7 +421,14 @@ func main() {
 			After:    saveFunc,
 			Action: func(c *cli.Context) error {
 				var bduss, ptoken, stoken, cookies string
-				if c.IsSet("cookies") {
+				if c.Bool("qrcode") {
+					var err error
+					bduss, ptoken, stoken, cookies, err = pcscommand.RunQRCodeLogin()
+					if err != nil {
+						fmt.Println(err)
+						return err
+					}
+				} else if c.IsSet("cookies") {
 					cookies = c.String("cookies")
 				} else if c.IsSet("bduss") {
 					bduss = c.String("bduss")
@@ -471,6 +479,10 @@ func main() {
 				cli.StringFlag{
 					Name:  "cookies",
 					Usage: "使用百度 Cookies 来登录百度账号",
+				},
+				cli.BoolFlag{
+					Name:  "qrcode",
+					Usage: "使用手机百度 App / 百度网盘 App 扫码登录",
 				},
 			},
 		},
