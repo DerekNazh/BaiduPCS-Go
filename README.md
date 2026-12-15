@@ -11,6 +11,8 @@ iikira/BaiduPCS-Go was largely inspired by [GangZhuo/BaiduPCS](https://github.co
 
 本软件不提供超出官方客户端的下载提速, 普通用户和SVIP的配置建议参见 [显示和修改程序配置项](#显示和修改程序配置项)
 
+登录/转存/上传常见报错(-6 请重新登录、31045、50052、`invalid character '<'`、误报 STOKEN 等)的成因与处理, 见 [docs/已知问题.md](docs/已知问题.md)
+
 <!-- toc -->
 ## 目录
 
