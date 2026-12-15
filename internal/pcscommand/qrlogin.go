@@ -23,7 +23,13 @@ const (
 	qrLoginOverallTimeout = 300 * time.Second
 	// qrPollTimeout 单次长轮询的等待上限
 	qrPollTimeout = 35 * time.Second
+	// qrPollInterval 两次轮询之间的间隔
+	qrPollInterval = 1 * time.Second
 )
+
+// qrDebug 打开后会把 unicast 原始返回打印出来, 便于排查状态误判
+// 用法: set BAIDUPCS_GO_QRDEBUG=1 && BaiduPCS-Go.exe login -qrcode
+var qrDebug = os.Getenv("BAIDUPCS_GO_QRDEBUG") != ""
 
 var (
 	// ErrQRCodeLoginTimeout 扫码超时
@@ -40,8 +46,17 @@ type qrCodeResp struct {
 }
 
 type qrPollResp struct {
-	Errno int    `json:"errno"`
-	V     string `json:"v"`
+	Errno    int    `json:"errno"`
+	ChannelV string `json:"channel_v"`
+}
+
+// qrChannelV 是 channel_v 里再嵌套一层的 JSON
+//
+//	{"status":0,"v":"<手机确认后返回的临时 BDUSS>","u":null}
+type qrChannelV struct {
+	Status int    `json:"status"`
+	V      string `json:"v"`
+	U      string `json:"u"`
 }
 
 // RunQRCodeLogin 通过百度扫码登录获取 bduss/ptoken/stoken/cookies
@@ -170,16 +185,47 @@ func waitQRCodeConfirmed(gid, sign string) (string, error) {
 			return "", fmt.Errorf("解析扫码状态失败: %s", err)
 		}
 
-		if resp.V != "" {
-			return resp.V, nil
+		if qrDebug {
+			fmt.Printf("[debug] unicast: %s\n", string(body))
 		}
-		if resp.Errno == 2 {
-			return "", ErrQRCodeLoginCanceled
+
+		// errno 非 0 且没有 channel_v, 说明这次轮询没有携带有意义的状态
+		if resp.ChannelV == "" {
+			switch resp.Errno {
+			case 0:
+				// 正常等待, 继续下一轮
+			case 2:
+				return "", ErrQRCodeLoginCanceled
+			default:
+				// 以前这里把 errno==1 当成"已扫码", 是错的:
+				// 未扫码时 unicast 只会超时, errno==1 并不代表有人扫过。
+				// 保留原始返回, 避免再次凭空猜测状态。
+				if qrDebug {
+					fmt.Printf("[debug] unicast 未知状态 errno=%d\n", resp.Errno)
+				}
+			}
+			time.Sleep(qrPollInterval)
+			continue
 		}
-		if resp.Errno == 1 && !scanned {
+
+		var cv qrChannelV
+		if err = json.Unmarshal([]byte(resp.ChannelV), &cv); err != nil {
+			if qrDebug {
+				fmt.Printf("[debug] channel_v 解析失败: %s\n", resp.ChannelV)
+			}
+			time.Sleep(qrPollInterval)
+			continue
+		}
+
+		// 手机点"确认登录"后, v 里是临时 BDUSS
+		if cv.V != "" {
+			return cv.V, nil
+		}
+		if cv.Status == 1 && !scanned {
 			scanned = true
-			fmt.Println("已扫码, 请在手机上确认登录...")
+			fmt.Println("手机已扫码, 请在手机上点击「确认登录」...")
 		}
+		time.Sleep(qrPollInterval)
 	}
 }
 
