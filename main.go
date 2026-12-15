@@ -421,7 +421,18 @@ func main() {
 			After:    saveFunc,
 			Action: func(c *cli.Context) error {
 				var bduss, ptoken, stoken, cookies string
-				if c.Bool("qrcode") {
+				if c.Bool("sms") {
+					var err error
+					bduss, ptoken, stoken, cookies, err = pcscommand.RunSMSLogin(c.String("phone"), c.String("code"))
+					if err == pcscommand.ErrSMSCodeRequired {
+						// 短信已发出, 等下一步提交验证码, 不算失败
+						return nil
+					}
+					if err != nil {
+						fmt.Println(err)
+						return err
+					}
+				} else if c.Bool("qrcode") {
 					var err error
 					bduss, ptoken, stoken, cookies, err = pcscommand.RunQRCodeLogin()
 					if err != nil {
@@ -483,6 +494,18 @@ func main() {
 				cli.BoolFlag{
 					Name:  "qrcode",
 					Usage: "使用手机百度 App / 百度网盘 App 扫码登录",
+				},
+				cli.BoolFlag{
+					Name:  "sms",
+					Usage: "使用手机号 + 短信验证码登录",
+				},
+				cli.StringFlag{
+					Name:  "phone",
+					Usage: "配合 -sms 使用, 指定手机号(不填则运行时询问)",
+				},
+				cli.StringFlag{
+					Name:  "code",
+					Usage: "配合 -sms 使用, 提交收到的短信验证码",
 				},
 			},
 		},

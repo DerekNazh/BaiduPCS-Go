@@ -378,6 +378,23 @@ BaiduPCS-Go login -qrcode
 执行后二维码会下载到临时目录并用系统默认图片查看器打开, 终端同时打印文件路径;
 确认登录后程序自动换取 BDUSS / PTOKEN / STOKEN 并保存账号, 默认等待 300 秒, 超时可重新执行.
 
+### 使用手机号 + 短信验证码登录
+
+不想扫码、也不想输密码时, 可以走短信验证码. 分两步执行, 便于脚本或无交互环境:
+
+```
+BaiduPCS-Go login -sms -phone=138xxxxxxxx
+# 手机收到验证码后
+BaiduPCS-Go login -sms -phone=138xxxxxxxx -code=123456
+```
+
+第一步会请求服务端下发验证码, 并把本次登录的 token 与基础 Cookie 暂存到临时目录;
+第二步提交验证码, 成功后自动换取 BDUSS / PTOKEN / STOKEN 并保存账号.
+
+注意: 百度在这条链路上可能要求图形验证码(`codeString`), 一旦出现会明确提示,
+此时请改用 `login -qrcode` 或 `login -cookies`. 调试时可设环境变量 `BAIDUPCS_GO_QRDEBUG=1`
+查看每一步的原始返回.
+
 ### 常规登录百度帐号
 
 支持在线验证绑定的手机号或邮箱,
