@@ -367,6 +367,37 @@ BaiduPCS-Go update
 
 ## 登录百度帐号
 
+### 从本机已登录的 Chrome 直接取 Cookie 登录(推荐, 免扫码免手抄)
+
+如果本机 Chrome 已经登录过网页版百度网盘, 且 Chrome 是带调试端口启动的:
+
+```
+chrome.exe --remote-debugging-port=9222 --user-data-dir=<你的 profile 目录>
+```
+
+那么可以直接让程序通过 Chrome DevTools Protocol 把 Cookie 读出来并登录:
+
+```
+BaiduPCS-Go login -cdp
+BaiduPCS-Go login -cdp -cdp-addr=127.0.0.1:9223   # 换了端口时
+```
+
+程序会:
+
+1. 连上 Chrome 调试端口, 调 `Storage.getCookies` 导出全部 Cookie;
+2. 只挑百度相关的 `BDUSS / STOKEN / PTOKEN / BAIDUID / PANWEB / PANPSC`, 同名 Cookie 优先取 `.pan.baidu.com` 域的;
+3. 若没有 `PANPSC`, 先用 `Target.createTarget` 打开一次 `pan.baidu.com/disk/main`, 让 Chrome 自己把网盘会话 Cookie 种下来, 再重新导出。
+
+**为什么要 `PANPSC`**: 只给 `BDUSS`(即 `login -bduss`)时, 网盘接口会返回
+`代码: -6, 消息: 请重新登录`, 因为 `ls / transfer / download` 依赖 `.pan.baidu.com` 域的会话 Cookie。
+本方式把这步自动补齐, 所以不会踩这个坑。
+
+前提与限制:
+
+* Chrome 必须是以 `--remote-debugging-port` 启动的进程; 已经正常启动的 Chrome 不加参数重启不会开端口;
+* 该 Chrome 里必须已经登录网页版百度网盘(否则会明确提示"未找到 BDUSS");
+* 会新增一个 `pan.baidu.com` 标签页, 属正常行为。
+
 ### 使用手机 App 扫码登录
 
 无需任何 Cookie / 密码, 直接在命令行生成二维码, 用 **百度 App** 或 **百度网盘 App** 扫码并在手机上确认即可.
@@ -378,9 +409,16 @@ BaiduPCS-Go login -qrcode
 执行后二维码会下载到临时目录并用系统默认图片查看器打开, 终端同时打印文件路径;
 确认登录后程序自动换取 BDUSS / PTOKEN / STOKEN 并保存账号, 默认等待 300 秒, 超时可重新执行.
 
-### 使用手机号 + 短信验证码登录
+### 使用手机号 + 短信验证码登录(实验性, 当前不可用)
 
-不想扫码、也不想输密码时, 可以走短信验证码. 分两步执行, 便于脚本或无交互环境:
+> **状态: 未验证 / 实际不可用.** 当前实现调用的是 `/v2/sapi/sendtsms`, 经对照测试确认
+> `/v2/sapi/*` 是百度的 catch-all(任意路径 POST 都返回 200 空体, GET 返回登录页 HTML),
+> 该端点并不存在, 因此**不会真的下发短信**.
+> 网页版 passport 也**没有**"短信验证码登录"入口(只有扫码 / 用户名 / QQ / 微博 / 微信),
+> 百度未公开此类接口. 请改用 `login -cdp` 或 `login -qrcode`。
+>
+> 保留该命令仅为记录实现思路, 可行方向是抓官方客户端的真实请求(含设备指纹与签名)后重放,
+> 成本与风控风险都高, 不建议.
 
 ```
 BaiduPCS-Go login -sms -phone=138xxxxxxxx

@@ -406,9 +406,15 @@ func main() {
 		BaiduPCS-Go login -bduss=123456789 -stoken=atahsrweoog
 		BaiduPCS-Go login -cookies="BDUSS=xxxxx; BAIDUID=yyyyyy; STOKEN=zzzzz; ...."
 		BaiduPCS-Go login -qrcode
+		BaiduPCS-Go login -cdp
 
 	常规登录:
 		按提示一步一步来即可.
+
+	Chrome 调试端口登录(-cdp):
+		直接复用本机已登录的 Chrome 的 Cookie, 不用扫码、不用手抄。
+		前提: Chrome 以 --remote-debugging-port=9222 启动, 且已在该 Chrome 里登录 pan.baidu.com。
+		默认连 127.0.0.1:9222, 可用 -cdp-addr=127.0.0.1:9223 指定。
 
 	百度BDUSS获取方法:
 		百度搜索: 获取百度BDUSS
@@ -421,7 +427,14 @@ func main() {
 			After:    saveFunc,
 			Action: func(c *cli.Context) error {
 				var bduss, ptoken, stoken, cookies string
-				if c.Bool("sms") {
+				if c.Bool("cdp") {
+					var err error
+					bduss, ptoken, stoken, cookies, err = pcscommand.RunCDPLogin(c.String("cdp-addr"))
+					if err != nil {
+						fmt.Println(err)
+						return nil
+					}
+				} else if c.Bool("sms") {
 					var err error
 					bduss, ptoken, stoken, cookies, err = pcscommand.RunSMSLogin(c.String("phone"), c.String("code"))
 					if err == pcscommand.ErrSMSCodeRequired {
@@ -494,6 +507,14 @@ func main() {
 				cli.BoolFlag{
 					Name:  "qrcode",
 					Usage: "使用手机百度 App / 百度网盘 App 扫码登录",
+				},
+				cli.BoolFlag{
+					Name:  "cdp",
+					Usage: "从本机已登录的 Chrome(调试端口) 直接取 Cookie 登录, 免扫码免手抄",
+				},
+				cli.StringFlag{
+					Name:  "cdp-addr",
+					Usage: "配合 -cdp 使用, Chrome 调试地址, 默认 127.0.0.1:9222",
 				},
 				cli.BoolFlag{
 					Name:  "sms",
