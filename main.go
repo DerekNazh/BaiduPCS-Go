@@ -407,6 +407,16 @@ func main() {
 		BaiduPCS-Go login -cookies="BDUSS=xxxxx; BAIDUID=yyyyyy; STOKEN=zzzzz; ...."
 		BaiduPCS-Go login -qrcode
 		BaiduPCS-Go login -cdp
+		BaiduPCS-Go login -source=cdp        (统一入口, 等价于上一行)
+		BaiduPCS-Go login -source=list       (列出全部登录方式)
+
+	登录方式(策略, 用 -source= 指定, 旧 flag 仍然兼容):
+		cookies  使用完整 Cookie 串, 需含 STOKEN / PANPSC
+		bduss    使用 BDUSS(可带 -ptoken -stoken)
+		qrcode   手机扫码, 需在手机端确认
+		cdp      从本机已登录的 Chrome(调试端口) 取 Cookie, 推荐
+		password 用户名密码(走百度登录接口, 易被风控 50052)
+		sms      已禁用, 百度无公开短信登录接口
 
 	常规登录:
 		按提示一步一步来即可.
@@ -426,51 +436,55 @@ func main() {
 			Before:   reloadFn,
 			After:    saveFunc,
 			Action: func(c *cli.Context) error {
-				var bduss, ptoken, stoken, cookies string
-				if c.Bool("cdp") {
-					var err error
-					bduss, ptoken, stoken, cookies, err = pcscommand.RunCDPLogin(c.String("cdp-addr"))
-					if err != nil {
-						fmt.Println(err)
-						return nil
+				// 登录来源: 优先取 -source, 否则按老的 flag 推断, 保持向后兼容
+				source := c.String("source")
+				if source == "" {
+					switch {
+					case c.Bool("cdp"):
+						source = "cdp"
+					case c.Bool("sms"):
+						source = "sms"
+					case c.Bool("qrcode"):
+						source = "qrcode"
+					case c.IsSet("cookies"):
+						source = "cookies"
+					case c.IsSet("bduss"):
+						source = "bduss"
+					case c.NArg() == 0 && !c.IsSet("cdp-addr"):
+						source = "password"
 					}
-				} else if c.Bool("sms") {
-					var err error
-					bduss, ptoken, stoken, cookies, err = pcscommand.RunSMSLogin(c.String("phone"), c.String("code"))
-					if err == pcscommand.ErrSMSCodeRequired {
-						// 短信已发出, 等下一步提交验证码, 不算失败
-						return nil
-					}
-					if err != nil {
-						fmt.Println(err)
-						return err
-					}
-				} else if c.Bool("qrcode") {
-					var err error
-					bduss, ptoken, stoken, cookies, err = pcscommand.RunQRCodeLogin()
-					if err != nil {
-						fmt.Println(err)
-						return err
-					}
-				} else if c.IsSet("cookies") {
-					cookies = c.String("cookies")
-				} else if c.IsSet("bduss") {
-					bduss = c.String("bduss")
-					ptoken = c.String("ptoken")
-					stoken = c.String("stoken")
-				} else if c.NArg() == 0 {
-					var err error
-					bduss, ptoken, stoken, cookies, err = pcscommand.RunLogin(c.String("username"), c.String("password"))
-					if err != nil {
-						fmt.Println(err)
-						return err
-					}
-				} else {
+				}
+				if source == "" {
 					cli.ShowCommandHelp(c, c.Command.Name)
 					return nil
 				}
 
-				baidu, err := pcsconfig.Config.SetupUserByBDUSS(bduss, ptoken, stoken, cookies)
+				// login -source=list 列出可用策略, 方便查
+				if source == "list" {
+					fmt.Println("可用的登录方式(-source=):")
+					for _, n := range pcscommand.LoginProviderNames() {
+						fmt.Println(" ", n)
+					}
+					return nil
+				}
+
+				creds, err := pcscommand.RunLoginBySource(source, pcscommand.LoginOptions{
+					Username: c.String("username"),
+					Password: c.String("password"),
+					Cookies:  c.String("cookies"),
+					BDUSS:    c.String("bduss"),
+					PTOKEN:   c.String("ptoken"),
+					STOKEN:   c.String("stoken"),
+					CDPAddr:  c.String("cdp-addr"),
+					Phone:    c.String("phone"),
+					Code:     c.String("code"),
+				})
+				if err != nil {
+					fmt.Println(err)
+					return nil
+				}
+
+				baidu, err := pcsconfig.Config.SetupUserByBDUSS(creds.BDUSS, creds.PTOKEN, creds.STOKEN, creds.Cookies)
 				if err != nil {
 					fmt.Println(err)
 					return nil
@@ -503,6 +517,10 @@ func main() {
 				cli.StringFlag{
 					Name:  "cookies",
 					Usage: "使用百度 Cookies 来登录百度账号",
+				},
+				cli.StringFlag{
+					Name:  "source",
+					Usage: "统一指定登录方式: cookies / bduss / qrcode / cdp / password / sms(不可用), 传 list 查看全部",
 				},
 				cli.BoolFlag{
 					Name:  "qrcode",

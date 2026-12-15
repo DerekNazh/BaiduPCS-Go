@@ -369,6 +369,20 @@ BaiduPCS-Go update
 
 ## 登录百度帐号
 
+### 登录方式一览(策略式, 用 `-source=` 统一指定)
+
+登录被拆成一组可替换的策略, 取值: `cookies` / `bduss` / `qrcode` / `cdp` / `password` / `sms`(已禁用)。
+
+```
+BaiduPCS-Go login -source=cdp        # 从本机已登录 Chrome 取 Cookie(推荐)
+BaiduPCS-Go login -source=qrcode     # 手机扫码
+BaiduPCS-Go login -source=bduss -bduss=<BDUSS>
+BaiduPCS-Go login -source=cookies -cookies="BDUSS=...; STOKEN=...; PANPSC=..."
+BaiduPCS-Go login -source=list       # 列出全部可用方式
+```
+
+老的 flag(`-cdp` / `-qrcode` / `-bduss` / `-cookies` / `-sms`)仍然能用, 内部会折算成对应的 `-source`。
+
 ### 从本机已登录的 Chrome 直接取 Cookie 登录(推荐, 免扫码免手抄)
 
 如果本机 Chrome 已经登录过网页版百度网盘, 且 Chrome 是带调试端口启动的:
