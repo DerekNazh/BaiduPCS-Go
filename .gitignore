@@ -1,1 +1,5 @@
 /CODEBUDDY.md
+
+# 本地构建产物与扫码临时文件
+/bin/
+/tmp-qr/
